@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MSIA QR Attendance Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    h2 { color: #174a35; }
+    button {
+      padding: 14px 22px;
+      margin: 8px;
+      font-size: 17px;
+      border: none;
+      border-radius: 8px;
+      background: #174a35;
+      color: white;
+    }
+    #reader {
+      width: 100%;
+      max-width: 420px;
+      margin: 20px auto;
+    }
+    #result {
+      font-size: 18px;
+      font-weight: bold;
+      margin: 15px;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>MSIA SMART ATTENDANCE</h2>
+  <p>Scan the student's QR code</p>
+
+  <button onclick="startScanner()">START CAMERA</button>
+  <button onclick="stopScanner()">STOP CAMERA</button>
+
+  <div id="reader"></div>
+  <div id="result">Waiting for QR code...</div>
+
+  <script>
+    let scanner = null;
+    let busy = false;
+
+    async function startScanner() {
+      if (scanner) return;
+
+      scanner = new Html5Qrcode("reader");
+
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          async (decodedText) => {
+            if (busy) return;
+            busy = true;
+
+            document.getElementById("result").innerText =
+              "Scanned: " + decodedText;
+
+            await stopScanner();
+
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage({
+                type: "MSIA_QR_SCAN",
+                studentID: decodedText.trim()
+              }, "*");
+            } else {
+              document.getElementById("result").innerText =
+                "Scanned ID: " + decodedText +
+                " — Attendance page connection not found.";
+            }
+          }
+        );
+      } catch (error) {
+        document.getElementById("result").innerText =
+          "Camera error: " + error;
+        scanner = null;
+      }
+    }
+
+    async function stopScanner() {
+      if (scanner && scanner.isScanning) {
+        await scanner.stop();
+        scanner.clear();
+      }
+      scanner = null;
+      busy = false;
+    }
+  </script>
+
+</body>
+</html>
